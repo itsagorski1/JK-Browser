@@ -20,7 +20,7 @@ import sys, os
 
 os.environ["QTWEBENGINE_REMOTE_DEBUGGING"] = "9222"
 
-from PyQt6.QtCore import QUrl
+from PyQt6.QtCore import QUrl, QStandardPaths
 from PyQt6.QtGui import QAction, QKeySequence, QShortcut
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import QApplication, QLineEdit, QMainWindow, QStyle, QToolBar, QTabWidget, QWidget, QVBoxLayout, QLabel, QPushButton
@@ -32,6 +32,7 @@ from PyQt6.QtWebEngineCore import QWebEnginePage
 import tlds
 import qdarktheme
 from settings_bridge import SettingsBridge
+from embedded_resources import ensure_runtime_files
 
 class SettingsPage(QWebEnginePage):
     def __init__(self, settings_url, parent=None):
@@ -44,10 +45,11 @@ class SettingsPage(QWebEnginePage):
 # Create a main window class
 class MainWindow(QMainWindow):
     def setupBrowser(self):
-        confFile = open("browser.conf", 'rt')
-        confText = confFile.read()
-        uvLockFile = open("uv.lock", 'rt')
-        uvLockText = uvLockFile.read()
+        self.data_dir = ensure_runtime_files(
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
+        )
+        confText = (self.data_dir / "browser.conf").read_text(encoding="utf-8")
+        uvLockText = (self.data_dir / "uv.lock").read_text(encoding="utf-8")
 
         if "searchEngine = 'Google (google.com)'" in confText or "searchEngine = " not in confText:
             self.defaultSearchEngine = "google"
@@ -68,7 +70,7 @@ class MainWindow(QMainWindow):
         self.normal_page = QWebEnginePage(self)
         self.browser.setPage(self.normal_page)
 
-        settings_path = Path(__file__).resolve().parent / "settings.html"
+        settings_path = self.data_dir / "settings.html"
         self.settings_url = QUrl.fromLocalFile(str(settings_path))
         self.settings_page = SettingsPage(self.settings_url, self)
 
